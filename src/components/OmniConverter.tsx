@@ -90,7 +90,10 @@ export default function OmniConverter({
   const input = inputParam ?? defaultValue ?? "";
   const focusedModuleId = parsePinnedParam(pinnedParam);
 
-  const updateSearch = (updates: { input?: string; pinned?: string | null }) => {
+  const updateSearch = (updates: {
+    input?: string;
+    pinned?: string | null;
+  }) => {
     const params = new URLSearchParams(searchParams);
     if (updates.input !== undefined) {
       params.set(INPUT_PARAM, updates.input);
@@ -133,9 +136,9 @@ export default function OmniConverter({
   const pinnedResolution = useMemo(
     () =>
       focusedModuleId
-        ? resolutions.find(
+        ? (resolutions.find(
             (resolutionItem) => resolutionItem.module.id === focusedModuleId,
-          ) ?? null
+          ) ?? null)
         : null,
     [focusedModuleId, resolutions],
   );
@@ -183,7 +186,7 @@ export default function OmniConverter({
             onChange={(event) =>
               updateSearch({ input: event.target.value, pinned: null })
             }
-            placeholder="#c044ff, 70 kg, 90 km/h, 2.5 kW, 1000 N, eyJhbGciOi..."
+            placeholder="#c044ff, 70 kg, 9am PT, 90 km/h, 2.5 kW, 1000 N, eyJhbGciOi..."
             className="h-40 w-full resize-y rounded-2xl border-0 bg-transparent p-6 text-base font-medium text-slate-900 outline-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -237,9 +240,12 @@ export default function OmniConverter({
                 </div>
                 <div className="space-y-3">
                   {(() => {
-                    const hasHighlight = Boolean(pinnedResolution.payload.highlight);
+                    const hasHighlight = Boolean(
+                      pinnedResolution.payload.highlight,
+                    );
                     const highlightOnly =
-                      hasHighlight && pinnedResolution.payload.rows.length === 0;
+                      hasHighlight &&
+                      pinnedResolution.payload.rows.length === 0;
 
                     return (
                       <div
@@ -270,7 +276,9 @@ export default function OmniConverter({
                               </div>
                             ) : null}
                             <div className="space-y-6">
-                              <ResultRows rows={pinnedResolution.payload.rows} />
+                              <ResultRows
+                                rows={pinnedResolution.payload.rows}
+                              />
                             </div>
                           </div>
                         )}
@@ -307,7 +315,9 @@ export default function OmniConverter({
                         {r.module.label}
                       </span>
                       {r.module.id === resolutions[0]?.module.id ? (
-                        <span className="text-xs text-slate-500">Top match</span>
+                        <span className="text-xs text-slate-500">
+                          Top match
+                        </span>
                       ) : (
                         <span className="text-xs text-slate-500">
                           Also matches

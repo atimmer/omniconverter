@@ -13,6 +13,7 @@ import rainRate from "./rainRate";
 import speed from "./speed";
 import temperature from "./temperature";
 import time from "./time";
+import timeZone from "./timeZone";
 import volume from "./volume";
 import windspeed from "./windspeed";
 import type {
@@ -39,6 +40,7 @@ export const modules: ConversionModule[] = [
   speed,
   temperature,
   time,
+  timeZone,
   volume,
   windspeed,
 ];

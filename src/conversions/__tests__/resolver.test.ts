@@ -89,6 +89,14 @@ describe("resolver", () => {
     expect(result?.module.id).toBe("temperature");
   });
 
+  it("distinguishes zoned clocks from plain clocks, durations and pints", () => {
+    expect(resolveConversion("9am pt")?.module.id).toBe("time-zone");
+    expect(resolveConversion("9am")?.module.id).toBe("time");
+    expect(resolveConversion("90m")?.module.id).toBe("time");
+    expect(resolveConversion("9 pt")?.module.id).toBe("volume");
+    expect(resolveConversion("1000 pt")?.module.id).toBe("volume");
+  });
+
   it("returns null for empty input", () => {
     expect(resolveConversion("   ", modules)).toBeNull();
   });

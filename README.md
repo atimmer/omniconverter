@@ -8,6 +8,7 @@ A small Next.js (App Router) tool that auto-detects inputs and converts them inl
 - Speed (km/h ↔ m/s ↔ mph).
 - Time durations (seconds ↔ minutes ↔ hours ↔ days ↔ weeks ↔ months).
 - Clock time (12-hour am/pm ↔ 24-hour HH:mm).
+- Time zones (e.g. `9am PT`, `15:30 Europe/Amsterdam to Tokyo`, `2026-07-01T09:00-04:00`). Browser time appears first. Undated times use today in the source zone. PT/MT/CT/ET follow US daylight saving rules, PST/PDT and similar abbreviations use fixed offsets, and IST means India Standard Time.
 - Power (watts ↔ kilowatts ↔ horsepower ↔ megawatts).
 - Data size (bytes, KB, MB, GB, TB).
 - JWT decode (header + payload + signature, decode only).

@@ -161,6 +161,13 @@ export const CONVERSION_PAGES: ConversionPageConfig[] = [
     exampleInput: "225 lbf",
   },
   {
+    slug: "time-zone-converter",
+    title: "Time Zone Converter",
+    description:
+      "Try 9am PT or 3pm New York to Amsterdam. Your local time appears first. Add a date like 2026-07-01 before the time to check a different day.",
+    biasModuleId: "time-zone",
+  },
+  {
     slug: "jwt-decode",
     title: "Decode JWT Tokens",
     description:

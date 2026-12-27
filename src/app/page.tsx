@@ -1,3 +1,4 @@
+import Link from "next/link";
 import OmniConverter from "../components/OmniConverter";
 
 export default function Page() {
@@ -13,9 +14,16 @@ export default function Page() {
           </h1>
           <p className="hidden text-base text-slate-600 sm:block">
             Drop in colors, weights, force (N, kN, lbf), power (W, kW, hp),
-            speeds (km/h, m/s, mph), wind speeds (Bft), data sizes, JWTs, and
-            more. We auto-detect the format, show rich previews (like color
-            swatches), and give you the exact values to copy.
+            speeds (km/h, m/s, mph), wind speeds (Bft),{" "}
+            <Link
+              href="/time-zone-converter?input=9am+PT"
+              className="text-indigo-600 underline underline-offset-2 hover:text-indigo-800"
+            >
+              time zones
+            </Link>
+            , data sizes, JWTs, and more. We auto-detect the format, show rich
+            previews (like color swatches), and give you the exact values to
+            copy.
           </p>
         </header>
 

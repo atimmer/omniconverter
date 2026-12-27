@@ -73,7 +73,7 @@ const secondsPerUnit = (unit: TimeUnit): number => {
   }
 };
 
-const parseClockTime = (raw: string): NormalizedClock | null => {
+export const parseClockTime = (raw: string): NormalizedClock | null => {
   const trimmed = raw.trim();
 
   const match24 = trimmed.match(CLOCK_24H_REGEX);
