@@ -13,16 +13,18 @@ const aliases: Record<string, string[]> = {
   ],
   "America/Los_Angeles": [
     "pt",
+    "us/pacific",
     "pacific",
     "pacific time",
     "la",
     "san francisco",
     "seattle",
   ],
-  "America/Denver": ["mt", "mountain", "mountain time"],
-  "America/Chicago": ["ct", "central", "central time"],
+  "America/Denver": ["mt", "us/mountain", "mountain", "mountain time"],
+  "America/Chicago": ["ct", "us/central", "central", "central time"],
   "America/New_York": [
     "et",
+    "us/eastern",
     "eastern",
     "eastern time",
     "nyc",
@@ -30,9 +32,12 @@ const aliases: Record<string, string[]> = {
     "washington dc",
   ],
   "America/Anchorage": ["akt", "alaska time"],
-  "America/Halifax": ["at", "atlantic time"],
+  "America/Halifax": ["atlantic time"],
   "Europe/London": ["uk", "uk time", "british time"],
   "Europe/Amsterdam": ["netherlands"],
+  "America/Sao_Paulo": [],
+  "America/St_Johns": [],
+  "Europe/Zurich": [],
   "Europe/Paris": [],
   "Europe/Berlin": [],
   "Asia/Kolkata": [
@@ -92,7 +97,12 @@ const renamed = [
   ["Etc/UTC", "UTC"],
   ["Etc/GMT", "UTC"],
 ];
-const key = (name: string) => name.toLowerCase().replace(/_/g, " ");
+const key = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\p{Diacritic}'’]/gu, "")
+    .replace(/_/g, " ");
 const zones = new Map<string, string>();
 function indexZone(name: string, id: string) {
   zones.set(key(name), id);
@@ -113,9 +123,12 @@ for (const [id, names] of Object.entries(aliases)) {
   for (const name of names) zones.set(name, zone);
 }
 
-export function localZone() {
-  const id = Temporal.Now.timeZoneId();
+export function canonicalZone(id: string) {
   return zones.get(key(id)) ?? id;
+}
+
+export function localZone() {
+  return canonicalZone(Temporal.Now.timeZoneId());
 }
 
 export function parseZone(raw: string): string | undefined {

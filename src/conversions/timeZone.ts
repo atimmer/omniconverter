@@ -1,6 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import { parseClockTime } from "./time";
-import { localZone, parseZone } from "./timeZoneNames";
+import { canonicalZone, localZone, parseZone } from "./timeZoneNames";
 import type { ConversionModule, Detection, OutputRow } from "./types";
 
 type ZonedInput =
@@ -9,9 +9,17 @@ type ZonedInput =
 
 // A clock marker distinguishes "9am PT" from "9 pt" (pints).
 const CLOCK =
-  /(?:^| )(?<time>noon|midnight|\d{4}|\d{1,2}(?:[:.h]\d{2})?)(?::(?<seconds>[0-5]\d(?:\.\d{1,9})?))?(?<period>[ap]\.?m\.?| [ap]\.?m\b\.?)?/;
-const DATE =
-  /(?:^| )(?:on )?(\d{4}-\d{2}-\d{2}|today|tomorrow|yesterday|(?:[a-z]+ \d{1,2}|\d{1,2} [a-z]+) \d{4})(?= |$|t\d)/;
+  /(?:^| )(?<time>noon|midnight|\d{4}|\d{1,2}(?:[:.h]\d{2}|h)?)(?::(?<seconds>[0-5]\d(?:\.\d{1,9})?))?(?<period>[ap]\.?m\.?| [ap]\.?m\b\.?)?/;
+const months =
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
+
+const monthName = `(?:${months.map((m) => m + "|" + m.slice(0, 3)).join("|")}|sept)\\.?`;
+const monthDay = `(?:${monthName} \\d{1,2}|\\d{1,2} ${monthName})`;
+const DATE = new RegExp(
+  String.raw`(?:^| )(?:on )?(\d{4}-\d{2}-\d{2}|today|tomorrow|yesterday|${monthDay}(?: [12]\d{3})?)(?:t(?=\d)|(?= |$))`,
+);
 
 function parseTime({ time, period = "", seconds }: Record<string, string>) {
   if (time === "noon" || time === "midnight") {
@@ -20,6 +28,7 @@ function parseTime({ time, period = "", seconds }: Record<string, string>) {
       : Temporal.PlainTime.from(time === "noon" ? "12:00" : "00:00");
   }
   const normalized = time
+    .replace(/h$/, ":00")
     .replace(/[.h]/, ":")
     .replace(/^(\d{2})(\d{2})$/, "$1:$2");
   const parsed = parseClockTime(normalized + period);
@@ -30,21 +39,23 @@ function parseTime({ time, period = "", seconds }: Record<string, string>) {
     : hourMinute;
 }
 
-const months =
-  "january february march april may june july august september october november december".split(
-    " ",
-  );
-
 function parseDay(date: string | undefined, source: string) {
   if (date?.includes("-")) return Temporal.PlainDate.from(date);
   if (date?.includes(" ")) {
-    const [first, second, year] = date.split(" ");
+    const [first, second, year] = date
+      .replace(".", "")
+      .replace(/\bsept\b/, "sep")
+      .split(" ");
     const [name, day] = Number(first) ? [second, first] : [first, second];
     const month =
       months.findIndex((m) => name === m || name === m.slice(0, 3)) + 1;
     if (!month) return null;
     return Temporal.PlainDate.from(
-      { year: Number(year), month, day: Number(day) },
+      {
+        year: year ? Number(year) : Temporal.Now.plainDateISO(source).year,
+        month,
+        day: Number(day),
+      },
       { overflow: "reject" },
     );
   }
@@ -64,7 +75,7 @@ function parseInput(raw: string): ZonedInput | null {
 
   let input = raw
     .toLowerCase()
-    .replace(/[−–]/g, "-")
+    .replaceAll("−", "-")
     .replace(/[,\s]+/g, " ")
     .trim()
     .replace(/\?$/, "")
@@ -72,10 +83,10 @@ function parseInput(raw: string): ZonedInput | null {
   const date = DATE.exec(input);
   if (date) {
     input = input
-      .replace(date[0], "")
+      .replace(date[0], " ")
       .replace(/^(?:mon|tue|wed|thu|fri|sat|sun) /, "")
       .trim()
-      .replace(/^(at |t(?=\d))/, "");
+      .replace(/^at /, "");
   }
 
   const match = CLOCK.exec(input);
@@ -89,8 +100,13 @@ function parseInput(raw: string): ZonedInput | null {
     .trim()
     .replace(/^in /, "")
     .split(/\s*(?:->|→|\bto\b|\bin\b)\s*/);
-  // Without a date a trailing minus sign can be a time range or year-month.
-  if (extra !== undefined || (!date && from.startsWith("-"))) return null;
+  if (extra !== undefined) return null;
+  // Bare signs also occur in time ranges, year-months and arithmetic.
+  if (/^[+-]/.test(from)) {
+    if (!/^[+-]\d{2}:?\d{2}$/.test(from)) return null;
+    if (!date && (from.startsWith("-") || /^\d{4}$/.test(match.groups.time)))
+      return null;
+  }
   const source = !from && to ? localZone() : parseZone(from);
   const target = to === undefined ? undefined : parseZone(to);
   if (!source || (to !== undefined && !target)) return null;
@@ -164,7 +180,7 @@ const timeZone: ConversionModule = {
     const zones = new Set([
       local,
       ...(target ? [target] : []),
-      time.timeZoneId,
+      canonicalZone(time.timeZoneId),
       "UTC",
       ...defaults,
     ]);

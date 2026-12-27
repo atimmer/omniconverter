@@ -99,6 +99,12 @@ describe("time zones", () => {
     ["2026-07-01T09:00:00+02:00[Europe/Amsterdam]", "2026-07-01 07:00"],
     ["2026-07-01 9am Central European Time", "2026-07-01 08:00"],
     ["2026-07-01 9am Tokyo time", "2026-07-01 00:00"],
+    ["PT 2026-07-01T09:00", "2026-07-01 16:00"],
+    ["2026-07-01 14h CET", "2026-07-01 13:00"],
+    ["Jul. 1, 2026 9am São Paulo", "2026-07-01 12:00"],
+    ["Sept 1, 2026 9am Zürich", "2026-09-01 07:00"],
+    ["2026-07-01 9am St. John’s", "2026-07-01 11:30"],
+    ["2026-07-01 9am Atlantic Time", "2026-07-01 12:00"],
     ["2026-07-01T09:00Z", "2026-07-01 09:00"],
     ["2026-07-01 midnight JST", "2026-06-30 15:00"],
     ["2026-07-01 noon IST", "2026-07-01 06:30"],
@@ -109,6 +115,14 @@ describe("time zones", () => {
   ])("converts %s with the correct date and precision", (input, expected) => {
     expect(utc(input)).toBe(`${expected} UTC+00:00`);
   });
+
+  it.each(["July 1 9am PT", "July 1 0900 PT", "9am PT on 1 Jul."])(
+    "uses the source year for %s",
+    (raw) => {
+      const year = Temporal.Now.plainDateISO("America/Los_Angeles").year;
+      expect(utc(raw)).toBe(`${year}-07-01 16:00 UTC+00:00`);
+    },
+  );
 
   it("resolves relative dates in the source zone", () => {
     const tomorrow = Temporal.Now.plainDateISO("Asia/Tokyo").add({ days: 1 });
@@ -136,6 +150,11 @@ describe("time zones", () => {
   });
 
   it("deduplicates equivalent time zone names", () => {
+    expect(
+      convert("9am US/Pacific").rows.filter((row) =>
+        /US\/Pacific|Los_Angeles/.test(row.label),
+      ),
+    ).toHaveLength(1);
     const { rows } = convert("9am Asia/Calcutta to Asia/Kolkata");
     expect(
       rows.filter((row) => /Calcutta|Kolkata/.test(row.label)),
@@ -160,6 +179,13 @@ describe("time zones", () => {
     "100 USD",
     "9am unknown",
     "2024-07",
+    "9:00 + 2",
+    "1000+5",
+    "1000+1000",
+    "9am at",
+    "at 9am",
+    "2026-07-01 9:00 – 10:00",
+    "2026-07-01 9:00 - 10:00",
     "09:00-17:00",
     "09:00-10:00",
     "1000-2000",
