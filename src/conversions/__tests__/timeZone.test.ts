@@ -34,6 +34,9 @@ describe("time zones", () => {
 
   it.each([
     "9am pt",
+    "at 9am PT",
+    "9 am pt?",
+    "9 AM Los Angeles time",
     "9AMPT",
     "09:00 PT",
     "9:00 a.m. (PT)",
@@ -60,6 +63,17 @@ describe("time zones", () => {
     expect(utc(`2026-07-01 ${clock}`)).toBe("2026-07-01 16:00 UTC+00:00");
   });
 
+  it.each([
+    ["2026-03-16", "17:00 UTC+01:00"],
+    ["2026-07-01", "18:00 UTC+02:00"],
+    ["2026-10-28", "17:00 UTC+01:00"],
+    ["2026-12-27", "18:00 UTC+01:00"],
+  ])("converts 9am PT to Amsterdam on %s", (date, expected) => {
+    const { rows } = convert(`${date} 9am pt to Amsterdam`);
+    const target = rows.find((row) => row.label.endsWith("Europe/Amsterdam"));
+    expect(target?.value).toBe(`${date} ${expected}`);
+  });
+
   it("applies regional daylight saving rules independently", () => {
     expect(utc("2026-01-15 9am PT")).toBe("2026-01-15 17:00 UTC+00:00");
     expect(utc("2026-07-15 9am PST")).toBe("2026-07-15 17:00 UTC+00:00");
@@ -81,6 +95,10 @@ describe("time zones", () => {
     ["2026-07-01 09:00 UTC+5.5", "2026-07-01 03:30"],
     ["2026-07-01 09:00 GMT+5.75", "2026-07-01 03:15"],
     ["2026-07-01 09:00 UTC+0545", "2026-07-01 03:15"],
+    ["Wed, 01 Jul 2026 09:00:00 GMT", "2026-07-01 09:00"],
+    ["2026-07-01T09:00:00+02:00[Europe/Amsterdam]", "2026-07-01 07:00"],
+    ["2026-07-01 9am Central European Time", "2026-07-01 08:00"],
+    ["2026-07-01 9am Tokyo time", "2026-07-01 00:00"],
     ["2026-07-01T09:00Z", "2026-07-01 09:00"],
     ["2026-07-01 midnight JST", "2026-06-30 15:00"],
     ["2026-07-01 noon IST", "2026-07-01 06:30"],
@@ -105,6 +123,28 @@ describe("time zones", () => {
     expect(rows.some((row) => row.label.endsWith("Asia/Tokyo"))).toBe(true);
   });
 
+  it.each([
+    ["Kiev", "Kyiv"],
+    ["Rangoon", "Yangon"],
+    ["Saigon", "Ho Chi Minh"],
+    ["Godthab", "Nuuk"],
+    ["Calcutta", "Kolkata"],
+  ])("recognizes both %s and %s", (legacy, modern) => {
+    expect(utc(`2026-07-01 9am ${legacy}`)).toBe(
+      utc(`2026-07-01 9am ${modern}`),
+    );
+  });
+
+  it("deduplicates equivalent time zone names", () => {
+    const { rows } = convert("9am Asia/Calcutta to Asia/Kolkata");
+    expect(
+      rows.filter((row) => /Calcutta|Kolkata/.test(row.label)),
+    ).toHaveLength(1);
+    expect(
+      convert("9am Etc/UTC").rows.filter((row) => row.label.endsWith("UTC")),
+    ).toHaveLength(1);
+  });
+
   it("explains nonexistent and ambiguous times", () => {
     expect(convert("2026-03-08 02:30 PT").highlight).toContain(
       "does not exist",
@@ -119,6 +159,13 @@ describe("time zones", () => {
     "90m",
     "100 USD",
     "9am unknown",
+    "2024-07",
+    "09:00-17:00",
+    "09:00-10:00",
+    "1000-2000",
+    "9am UTC+14:30",
+    "9am UTC-13",
+    "2026-07-01T09:00:00+01:00[Europe/Amsterdam]",
     "9am PT to nowhere",
     "25:00 UTC",
     "13pm ET",

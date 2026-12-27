@@ -95,6 +95,10 @@ describe("resolver", () => {
     expect(resolveConversion("90m")?.module.id).toBe("time");
     expect(resolveConversion("9 pt")?.module.id).toBe("volume");
     expect(resolveConversion("1000 pt")?.module.id).toBe("volume");
+    expect(resolveConversion("1500 PT")?.module.id).toBe("volume");
+    expect(resolveConversion("0900 pt")?.module.id).toBe("time-zone");
+    expect(resolveConversion("2.50 pt")?.module.id).toBe("volume");
+    expect(resolveConversion("2.50 PM pt")?.module.id).toBe("time-zone");
   });
 
   it("returns null for empty input", () => {

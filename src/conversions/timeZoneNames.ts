@@ -32,7 +32,9 @@ const aliases: Record<string, string[]> = {
   "America/Anchorage": ["akt", "alaska time"],
   "America/Halifax": ["at", "atlantic time"],
   "Europe/London": ["uk", "uk time", "british time"],
-  "Europe/Amsterdam": ["netherlands", "central european time"],
+  "Europe/Amsterdam": ["netherlands"],
+  "Europe/Paris": [],
+  "Europe/Berlin": [],
   "Asia/Kolkata": [
     "ist",
     "india",
@@ -57,7 +59,13 @@ const aliases: Record<string, string[]> = {
   "-05:00": ["cdt", "central daylight time", "est", "eastern standard time"],
   "-04:00": ["edt", "eastern daylight time", "ast"],
   "-03:00": ["adt", "brt"],
-  "+01:00": ["cet", "bst", "british summer time", "wat"],
+  "+01:00": [
+    "cet",
+    "central european time",
+    "bst",
+    "british summer time",
+    "wat",
+  ],
   "+02:00": ["cest", "central european summer time", "eet", "sast", "cat"],
   "+03:00": ["eest", "msk", "eat"],
   "+04:00": ["gst"],
@@ -72,14 +80,42 @@ const aliases: Record<string, string[]> = {
   "+13:00": ["nzdt"],
 };
 
+// Engines expose different generations of IANA names. Index both spellings
+// under the identifier supported by this runtime.
+const renamed = [
+  ["Europe/Kiev", "Europe/Kyiv"],
+  ["Asia/Rangoon", "Asia/Yangon"],
+  ["Asia/Saigon", "Asia/Ho_Chi_Minh"],
+  ["America/Godthab", "America/Nuuk"],
+  ["Asia/Calcutta", "Asia/Kolkata"],
+  ["Asia/Katmandu", "Asia/Kathmandu"],
+  ["Etc/UTC", "UTC"],
+  ["Etc/GMT", "UTC"],
+];
 const key = (name: string) => name.toLowerCase().replace(/_/g, " ");
 const zones = new Map<string, string>();
+function indexZone(name: string, id: string) {
+  zones.set(key(name), id);
+  zones.set(key(name.slice(name.lastIndexOf("/") + 1)), id);
+}
 for (const id of Intl.supportedValuesOf?.("timeZone") ?? []) {
-  zones.set(key(id), id);
-  zones.set(key(id.slice(id.lastIndexOf("/") + 1)), id);
+  indexZone(id, id);
+}
+for (const [legacy, modern] of renamed) {
+  const id =
+    zones.has(key(legacy)) && !zones.has(key(modern)) ? legacy : modern;
+  indexZone(legacy, id);
+  indexZone(modern, id);
 }
 for (const [id, names] of Object.entries(aliases)) {
-  for (const name of names) zones.set(name, id);
+  const zone = zones.get(key(id)) ?? id;
+  if (id.includes("/")) indexZone(id, zone);
+  for (const name of names) zones.set(name, zone);
+}
+
+export function localZone() {
+  const id = Temporal.Now.timeZoneId();
+  return zones.get(key(id)) ?? id;
 }
 
 export function parseZone(raw: string): string | undefined {
@@ -89,7 +125,7 @@ export function parseZone(raw: string): string | undefined {
       .replace(/^\((.+)\)$/, "$1")
       .replace(/([a-z])\./gi, "$1"),
   );
-  if (name === "local" || name === "my time") return Temporal.Now.timeZoneId();
+  if (name === "local" || name === "my time") return localZone();
 
   const offset = name.match(
     /^(?:utc|gmt)?\s*([+-])\s*(\d{1,2})(?::?(\d{2})|(\.25|\.50?|\.75))?$/,
@@ -97,12 +133,14 @@ export function parseZone(raw: string): string | undefined {
   if (offset) {
     const [, sign, hour, minutes, fraction] = offset;
     const minute = fraction ? String(Number(fraction) * 60) : (minutes ?? "00");
-    if (Number(hour) > 23 || Number(minute) > 59) return;
+    const limit = sign === "-" ? 12 : 14;
+    if (Number(minute) > 59 || Number(hour) * 60 + Number(minute) > limit * 60)
+      return;
     if (Number(hour) === 0 && minute === "00") return "UTC";
     return `${sign}${hour.padStart(2, "0")}:${minute}`;
   }
 
-  const zone = zones.get(name);
+  const zone = zones.get(name) ?? zones.get(name.replace(/ time$/, ""));
   if (zone) return zone;
   // Accept IANA links omitted from supportedValuesOf, e.g. US/Pacific.
   if (name.includes("/")) {

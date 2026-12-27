@@ -1,13 +1,11 @@
 import { Temporal } from "temporal-polyfill";
 import { parseClockTime } from "./time";
-import { parseZone } from "./timeZoneNames";
+import { localZone, parseZone } from "./timeZoneNames";
 import type { ConversionModule, Detection, OutputRow } from "./types";
 
-type ZonedInput = {
-  clock: Temporal.PlainDateTime;
-  source: string;
-  target?: string;
-};
+type ZonedInput =
+  | { time: Temporal.ZonedDateTime; target?: string }
+  | { message: string };
 
 // A clock marker distinguishes "9am PT" from "9 pt" (pints).
 const CLOCK =
@@ -57,15 +55,25 @@ function parseDay(date: string | undefined, source: string) {
 }
 
 function parseInput(raw: string): ZonedInput | null {
+  // Let Temporal verify the numeric offset against the supplied IANA zone.
+  if (/^\d{4}-\d{2}-\d{2}T.*\]$/i.test(raw)) {
+    return {
+      time: Temporal.ZonedDateTime.from(raw, { disambiguation: "reject" }),
+    };
+  }
+
   let input = raw
     .toLowerCase()
     .replace(/[−–]/g, "-")
     .replace(/[,\s]+/g, " ")
-    .trim();
+    .trim()
+    .replace(/\?$/, "")
+    .replace(/^at /, "");
   const date = DATE.exec(input);
   if (date) {
     input = input
       .replace(date[0], "")
+      .replace(/^(?:mon|tue|wed|thu|fri|sat|sun) /, "")
       .trim()
       .replace(/^(at |t(?=\d))/, "");
   }
@@ -81,13 +89,23 @@ function parseInput(raw: string): ZonedInput | null {
     .trim()
     .replace(/^in /, "")
     .split(/\s*(?:->|→|\bto\b|\bin\b)\s*/);
-  if (extra !== undefined) return null;
-  const source = !from && to ? Temporal.Now.timeZoneId() : parseZone(from);
+  // Without a date a trailing minus sign can be a time range or year-month.
+  if (extra !== undefined || (!date && from.startsWith("-"))) return null;
+  const source = !from && to ? localZone() : parseZone(from);
   const target = to === undefined ? undefined : parseZone(to);
   if (!source || (to !== undefined && !target)) return null;
 
   const day = parseDay(date?.[1], source);
-  return day ? { clock: day.toPlainDateTime(time), source, target } : null;
+  if (!day) return null;
+  const clock = day.toPlainDateTime(time);
+  const earlier = clock.toZonedDateTime(source, { disambiguation: "earlier" });
+  const later = clock.toZonedDateTime(source, { disambiguation: "later" });
+  if (earlier.equals(later)) return { time: earlier, target };
+  return {
+    message: earlier.toPlainDateTime().equals(clock)
+      ? `This time occurs twice in ${source}. Use UTC${earlier.offset} or UTC${later.offset} to choose one.`
+      : `This time does not exist in ${source} because the clocks move forward. Choose a different time.`,
+  };
 }
 
 function detect(raw: string): Detection | null {
@@ -95,8 +113,9 @@ function detect(raw: string): Detection | null {
   try {
     const normalizedInput = parseInput(raw);
     if (!normalizedInput) return null;
-    // Keep volume first for ambiguous quantities like "1000 pt".
-    const score = /^[1-2]\d{3}\s*pt\.?$/.test(raw) ? 0.78 : 0.94;
+    // Keep volume first for quantities like "2.50 pt" and "1000 pt".
+    const looksLikePints = /^(?:\d{1,2}\.\d{2}|[12]\d{3})\s*pt\.?$/i.test(raw);
+    const score = looksLikePints ? 0.78 : 0.94;
     return { score, normalizedInput };
   } catch (error) {
     if (error instanceof RangeError) return null;
@@ -106,7 +125,7 @@ function detect(raw: string): Detection | null {
 
 function toRow(time: Temporal.ZonedDateTime, local: boolean): OutputRow {
   const zone = time.timeZoneId;
-  const label = /^[+-]/.test(zone) ? `UTC${zone}` : zone;
+  const label = /^[+-]/.test(zone) ? `Fixed offset · UTC${zone}` : zone;
   const clock = time
     .toPlainTime()
     .toString()
@@ -119,6 +138,7 @@ function toRow(time: Temporal.ZonedDateTime, local: boolean): OutputRow {
     label: local ? `Your time · ${label}` : label,
     value: `${time.toPlainDate().toString()} ${clock} UTC${time.offset}`,
     copy: clock,
+    copyLabels: { short: "Copy time", full: "Copy with date" },
     hint: `${weekday} · ${time.hour % 12 || 12}${clock.slice(2)} ${period}`,
   };
 }
@@ -130,21 +150,9 @@ const timeZone: ConversionModule = {
   convert(detection) {
     const input = detection.normalizedInput as ZonedInput | undefined;
     if (!input) return null;
-    const { clock, source, target } = input;
-    const earlier = clock.toZonedDateTime(source, {
-      disambiguation: "earlier",
-    });
-    const later = clock.toZonedDateTime(source, { disambiguation: "later" });
-    if (!earlier.equals(later)) {
-      return {
-        rows: [],
-        highlight: earlier.toPlainDateTime().equals(clock)
-          ? `This time occurs twice in ${source}. Use UTC${earlier.offset} or UTC${later.offset} to choose one.`
-          : `This time does not exist in ${source} because the clocks move forward. Choose a different time.`,
-      };
-    }
-
-    const local = Temporal.Now.timeZoneId();
+    if ("message" in input) return { rows: [], highlight: input.message };
+    const { time, target } = input;
+    const local = localZone();
     const defaults = target
       ? []
       : [
@@ -156,13 +164,13 @@ const timeZone: ConversionModule = {
     const zones = new Set([
       local,
       ...(target ? [target] : []),
-      source,
+      time.timeZoneId,
       "UTC",
       ...defaults,
     ]);
     return {
       rows: Array.from(zones, (zone) =>
-        toRow(earlier.withTimeZone(zone), zone === local),
+        toRow(time.withTimeZone(zone), zone === local),
       ),
     };
   },

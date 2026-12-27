@@ -67,9 +67,15 @@ const ResultRows = ({ rows }: { rows: OutputRow[] }) => (
           ) : null}
         </div>
         <div className="flex items-start justify-end gap-2 sm:ml-auto">
-          <CopyButton text={row.copy ?? row.value} label="Copy" />
+          <CopyButton
+            text={row.copy ?? row.value}
+            label={row.copyLabels?.short ?? "Copy"}
+          />
           {row.value !== (row.copy ?? row.value) ? (
-            <CopyButton text={row.value} label="Copy with unit" />
+            <CopyButton
+              text={row.value}
+              label={row.copyLabels?.full ?? "Copy with unit"}
+            />
           ) : null}
         </div>
       </div>
