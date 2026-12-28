@@ -10,12 +10,12 @@ export type OutputRow = {
   label: string;
   value: string;
   copy?: string;
-  copyLabels?: { short: string; full: string };
   hint?: string;
 };
 
 export type ConversionPayload = {
   rows: OutputRow[];
+  rowsView?: ReactNode;
   highlight?: ReactNode;
 };
 

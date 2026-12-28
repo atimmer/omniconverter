@@ -1,7 +1,9 @@
+import React from "react";
+import TimeZoneResults from "../components/TimeZoneResults";
 import { Temporal } from "temporal-polyfill";
 import { parseClockTime } from "./time";
 import { canonicalZone, localZone, parseZone } from "./timeZoneNames";
-import type { ConversionModule, Detection, OutputRow } from "./types";
+import type { ConversionModule, Detection } from "./types";
 
 type ZonedInput =
   | { time: Temporal.ZonedDateTime; target?: string }
@@ -139,7 +141,7 @@ function detect(raw: string): Detection | null {
   }
 }
 
-function toRow(time: Temporal.ZonedDateTime, local: boolean): OutputRow {
+function toRow(time: Temporal.ZonedDateTime, local: boolean) {
   const zone = time.timeZoneId;
   const label = /^[+-]/.test(zone) ? `Fixed offset · UTC${zone}` : zone;
   const clock = time
@@ -147,17 +149,19 @@ function toRow(time: Temporal.ZonedDateTime, local: boolean): OutputRow {
     .toString()
     .replace(/^(\d{2}:\d{2}):00$/, "$1");
   const period = time.hour < 12 ? "AM" : "PM";
-  const weekday = time
-    .toPlainDate()
-    .toLocaleString("en-US", { weekday: "long" });
+  const date = time.toPlainDate();
   return {
     label: local ? `Your time · ${label}` : label,
-    value: `${time.toPlainDate().toString()} ${clock} UTC${time.offset}`,
+    value: `${date.toString()} ${clock} UTC${time.offset}`,
     copy: clock,
-    copyLabels: { short: "Copy time", full: "Copy with date" },
-    hint: `${weekday} · ${time.hour % 12 || 12}${clock.slice(2)} ${period}`,
+    zone,
+    date,
+    offset: time.offset,
+    hint: `${time.hour % 12 || 12}${clock.slice(2)} ${period}`,
   };
 }
+
+export type TimeZoneRow = ReturnType<typeof toRow>;
 
 const timeZone: ConversionModule = {
   id: "time-zone",
@@ -177,16 +181,26 @@ const timeZone: ConversionModule = {
           "Europe/London",
           "Asia/Tokyo",
         ];
+    const source = canonicalZone(time.timeZoneId);
     const zones = new Set([
       local,
       ...(target ? [target] : []),
-      canonicalZone(time.timeZoneId),
+      source,
       "UTC",
       ...defaults,
     ]);
+    const rows = Array.from(zones, (zone) =>
+      toRow(time.withTimeZone(zone), zone === local),
+    );
     return {
-      rows: Array.from(zones, (zone) =>
-        toRow(time.withTimeZone(zone), zone === local),
+      rows,
+      rowsView: (
+        <TimeZoneResults
+          rows={rows}
+          source={source}
+          target={target}
+          date={time.toPlainDate()}
+        />
       ),
     };
   },

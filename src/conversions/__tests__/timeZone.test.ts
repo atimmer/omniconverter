@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
 import { Temporal } from "temporal-polyfill";
 import timeZone from "../timeZone";
 
@@ -14,6 +15,19 @@ const utc = (raw: string) =>
   convert(raw).rows.find((row) => row.label.endsWith("UTC"))?.value;
 
 describe("time zones", () => {
+  it("groups times under the source date and identifies day changes", () => {
+    const { rowsView } = convert("2026-12-28 9am PT to Tokyo");
+    const html = renderToStaticMarkup(rowsView);
+    const visible = html.replace(/<[^>]*>/g, " ");
+    expect(visible.match(/28 Dec 2026/g)).toHaveLength(1);
+    expect(visible).toContain("Your time");
+    expect(visible).toContain("Los Angeles");
+    expect(visible).not.toContain("America/Los_Angeles");
+    expect(visible).toMatch(/Tokyo.*29 Dec.*02:00/);
+    expect(visible).not.toContain("Copy with date");
+    expect(html).toContain('aria-label="Copy Tokyo time"');
+  });
+
   it("uses today's date in the source zone and shows the browser's zone first", () => {
     const source = Temporal.Now.plainDateISO(
       "America/Los_Angeles",

@@ -10,7 +10,7 @@ import {
   resolveConversion,
   resolveConversions,
 } from "../conversions";
-import type { OutputRow } from "../conversions/types";
+import type { ConversionPayload } from "../conversions/types";
 import { cn } from "../lib/utils";
 
 type OmniConverterProps = {
@@ -48,40 +48,35 @@ const useSearchString = () =>
     () => "",
   );
 
-const ResultRows = ({ rows }: { rows: OutputRow[] }) => (
-  <dl className="space-y-4">
-    {rows.map((row) => (
-      <div
-        key={row.label}
-        className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3"
-      >
-        <div className="space-y-1 sm:flex-1">
-          <dt className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-            {row.label}
-          </dt>
-          <dd className="whitespace-pre-wrap font-mono text-lg text-slate-900">
-            {row.value}
-          </dd>
-          {row.hint ? (
-            <p className="text-xs text-slate-500">{row.hint}</p>
-          ) : null}
+const ResultRows = ({ rows, rowsView }: ConversionPayload) =>
+  rowsView ?? (
+    <dl className="space-y-4">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3"
+        >
+          <div className="space-y-1 sm:flex-1">
+            <dt className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+              {row.label}
+            </dt>
+            <dd className="whitespace-pre-wrap font-mono text-lg text-slate-900">
+              {row.value}
+            </dd>
+            {row.hint ? (
+              <p className="text-xs text-slate-500">{row.hint}</p>
+            ) : null}
+          </div>
+          <div className="flex items-start justify-end gap-2 sm:ml-auto">
+            <CopyButton text={row.copy ?? row.value} label="Copy" />
+            {row.value !== (row.copy ?? row.value) ? (
+              <CopyButton text={row.value} label="Copy with unit" />
+            ) : null}
+          </div>
         </div>
-        <div className="flex items-start justify-end gap-2 sm:ml-auto">
-          <CopyButton
-            text={row.copy ?? row.value}
-            label={row.copyLabels?.short ?? "Copy"}
-          />
-          {row.value !== (row.copy ?? row.value) ? (
-            <CopyButton
-              text={row.value}
-              label={row.copyLabels?.full ?? "Copy with unit"}
-            />
-          ) : null}
-        </div>
-      </div>
-    ))}
-  </dl>
-);
+      ))}
+    </dl>
+  );
 
 export default function OmniConverter({
   biasModuleId,
@@ -282,9 +277,7 @@ export default function OmniConverter({
                               </div>
                             ) : null}
                             <div className="space-y-6">
-                              <ResultRows
-                                rows={pinnedResolution.payload.rows}
-                              />
+                              <ResultRows {...pinnedResolution.payload} />
                             </div>
                           </div>
                         )}
@@ -348,7 +341,7 @@ export default function OmniConverter({
                           </div>
                         ) : null}
                         <div className="space-y-6">
-                          <ResultRows rows={r.payload.rows} />
+                          <ResultRows {...r.payload} />
                         </div>
                       </div>
                     )}
